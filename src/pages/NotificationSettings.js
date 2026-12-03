@@ -28,6 +28,7 @@ import {
   NOTIFICATION_KEY,
   setLocalNotifications,
   markNotificationAsReadServer,
+  isUnread,
 } from '../helpers/notificationV2';
 
 const STORAGE_PREFS_KEY = 'notification_settings_prefs';
@@ -97,7 +98,8 @@ export default function NotificationSettings({ navigation }) {
       }
 
       try {
-        await fetchAllNotifications(ctx, setCtx, true);
+        // Don't mark everything read on open, or the Unread tab is always empty.
+        await fetchAllNotifications(ctx, setCtx);
       } catch (err) {
         console.log('Error loading notifications:', err);
       } finally {
@@ -118,17 +120,13 @@ export default function NotificationSettings({ navigation }) {
 
   const filteredNotifications = useMemo(() => {
     if (activeTab === 'unread') {
-      return rawNotifications.filter(
-        n => !n.read && n.read !== true && n.okundu !== 1 && n.okundu !== '1',
-      );
+      return rawNotifications.filter(isUnread);
     }
     return rawNotifications;
   }, [rawNotifications, activeTab]);
 
   const unreadCount = useMemo(() => {
-    return rawNotifications.filter(
-      n => !n.read && n.read !== true && n.okundu !== 1 && n.okundu !== '1',
-    ).length;
+    return rawNotifications.filter(isUnread).length;
   }, [rawNotifications]);
 
   // Reset page when tab changes
@@ -145,12 +143,13 @@ export default function NotificationSettings({ navigation }) {
 
   const handleMarkAsRead = async (item, indexInFiltered) => {
     try {
-      if (item?.id) {
+      const wasUnread = isUnread(item);
+      if (item?.id && wasUnread) {
         markNotificationAsReadServer(item.id);
       }
 
       const globalIndex = rawNotifications.findIndex(n => n.id === item.id);
-      if (globalIndex !== -1) {
+      if (globalIndex !== -1 && wasUnread) {
         const list = [...rawNotifications];
         list[globalIndex] = { ...list[globalIndex], read: true, okundu: 1 };
 

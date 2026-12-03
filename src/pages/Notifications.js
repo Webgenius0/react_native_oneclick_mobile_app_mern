@@ -24,6 +24,7 @@ import {
   NOTIFICATION_KEY,
   setLocalNotifications,
   markNotificationAsReadServer,
+  isUnread,
 } from "../helpers/notificationV2";
 import AppHeader from "../components/common/AppHeader";
 import NotificationBingIcon from "../assets/svg/notification_bing.svg";
@@ -52,7 +53,8 @@ export default function Notifications({ route, navigation }) {
   const init = useCallback(async () => {
     setLoading(true);
     try {
-      await fetchAllNotifications(ctx, setCtx, true);
+      // Don't mark everything read on open: items are marked read when tapped.
+      await fetchAllNotifications(ctx, setCtx);
     } catch (err) {
       console.log("Error fetching notifications:", err);
     } finally {
@@ -71,9 +73,7 @@ export default function Notifications({ route, navigation }) {
   const displayNotifications = rawNotifications;
 
   const unreadCount = useMemo(() => {
-    return displayNotifications.filter(
-      n => !n.read && n.read !== true && n.okundu !== 1 && n.okundu !== "1"
-    ).length;
+    return displayNotifications.filter(isUnread).length;
   }, [displayNotifications]);
 
   const deleteNotifies = () => {
@@ -115,13 +115,15 @@ export default function Notifications({ route, navigation }) {
   const handleItemPress = useCallback(
     async (item, index) => {
       try {
+        const wasUnread = isUnread(item);
+
         // 1. Dispatch mark-read to server (POST /api/notifications with islem: "read", id: X)
-        if (item?.id) {
+        if (item?.id && wasUnread) {
           markNotificationAsReadServer(item.id);
         }
 
         const list = [...displayNotifications];
-        if (list[index]) {
+        if (list[index] && wasUnread) {
           list[index] = { ...list[index], read: true, okundu: 1 };
           if (rawNotifications.length > 0 && setCtx) {
             setCtx(prev => ({
@@ -176,11 +178,7 @@ export default function Notifications({ route, navigation }) {
 
   const renderItem = useCallback(
     ({ item, index }) => {
-      const isUnread =
-        !item.read &&
-        item.read !== true &&
-        item.okundu !== 1 &&
-        item.okundu !== "1";
+      const unread = isUnread(item);
 
       const timeStr = formatRelativeTime(item);
 
@@ -199,7 +197,7 @@ export default function Notifications({ route, navigation }) {
           <View
             style={[
               styles.iconWrap,
-              isUnread
+              unread
                 ? styles.iconWrapUnread
                 : [
                     styles.iconWrapRead,
@@ -209,7 +207,7 @@ export default function Notifications({ route, navigation }) {
             <NotificationBingIcon
               width={22}
               height={22}
-              stroke={isUnread ? "#F67922" : isDark ? "#9CA3AF" : "#64748B"}
+              stroke={unread ? "#F67922" : isDark ? "#9CA3AF" : "#64748B"}
             />
           </View>
 
@@ -220,12 +218,12 @@ export default function Notifications({ route, navigation }) {
                 style={[
                   styles.itemTitle,
                   { color: textColor },
-                  isUnread && styles.itemTitleUnread,
+                  unread && styles.itemTitleUnread,
                 ]}
                 numberOfLines={1}>
                 {item.baslik || tr("Notification") || "Notification"}
               </Text>
-              {isUnread ? <View style={styles.unreadDot} /> : null}
+              {unread ? <View style={styles.unreadDot} /> : null}
             </View>
 
             {item.mesaj ? (

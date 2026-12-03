@@ -3,7 +3,7 @@ import { Alert, BackHandler, Linking, Platform } from 'react-native';
 import ReceiveSharingIntent from 'react-native-receive-sharing-intent';
 import { EmContext } from './src/contexts/EmContext';
 import AppNavigator from './AppNavigator';
-import { notificationListener, requestUserPermission, setBackgroundMessageHandler } from './src/helpers/notification';
+import { notificationListener, requestUserPermission, setBackgroundMessageHandler, tokenRefreshListener } from './src/helpers/notification';
 import { appVersionCheck, IS_DEV } from './src/helpers/common';
 import Toast from 'react-native-toast-message';
 import { fetchAllNotifications } from './src/helpers/notificationV2';
@@ -97,10 +97,12 @@ const App = () => {
   const notifInerval = true;
 
   useEffect(() => {
+    let unsubscribeTokenRefresh = null;
     if (FIREBASE_ENABLED) {
       requestUserPermission();
       notificationListener();
       setBackgroundMessageHandler(ctx, setCtx);
+      unsubscribeTokenRefresh = tokenRefreshListener();
     }
     checkVersion();
 
@@ -156,19 +158,22 @@ const App = () => {
       // Ignored
     }
 
+    let intervalId = null;
     if (notifInerval && FIREBASE_ENABLED) {
-      let intervalId = null;
       let timeout = IS_DEV ? 1000 * 60 * 3 : 1000 * 60 * 3;
       intervalId = setInterval(async () => {
         await fetchAllNotifications(ctx, setCtx);
       }, timeout);
-
-      return () => {
-        if (intervalId) {
-          clearInterval(intervalId);
-        }
-      };
     }
+
+    return () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+      }
+      if (typeof unsubscribeTokenRefresh === 'function') {
+        unsubscribeTokenRefresh();
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

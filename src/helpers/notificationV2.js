@@ -115,9 +115,13 @@ export const mergeNotifications = (local, server, markAsRead) => {
    server = server.reverse();
     for (let i = 0; i < server.length; i++) {
       let v = server[i];
-      if (!ids.includes(v.id)) {
+      const localIndex = ids.indexOf(v.id);
+      if (localIndex === -1) {
         n.push(v);
         ids.push(v.id);
+      } else if (isServerRead(v) && isUnread(n[localIndex])) {
+        // Read on the server (another device, or mark-all): sync it locally.
+        n[localIndex] = { ...n[localIndex], okundu: 1 };
       }
     }
   }
@@ -216,7 +220,15 @@ export const fetchAllNotifications = async (ctx, setCtx, markAsRead) => {
 };
 
 
+const isServerRead = (v) => {
+  return v?.okundu === 1 || v?.okundu === '1' || v?.okundu === true;
+};
+
+// Read if marked locally (`read`) or on the server (`okundu`).
 export const isUnread = (v) => {
-  return !v.hasOwnProperty('read');
+  if (!v) {
+    return false;
+  }
+  return v.read !== true && !isServerRead(v);
 }
 

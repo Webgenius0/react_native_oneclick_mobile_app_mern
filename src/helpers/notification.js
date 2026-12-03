@@ -4,11 +4,12 @@ import messaging, {
   getToken,
   onMessage,
   onNotificationOpenedApp,
+  onTokenRefresh,
   setBackgroundMessageHandler as setBgMsgHandler,
   AuthorizationStatus,
   registerDeviceForRemoteMessages,
 } from '@react-native-firebase/messaging';
-import {Alert, Platform} from 'react-native';
+import {Alert, PermissionsAndroid, Platform} from 'react-native';
 import {storageGet, storageSet} from './storage';
 import {EmContext} from '../contexts/EmContext';
 import {useContext} from 'react';
@@ -20,10 +21,32 @@ import {DEV_LOCAL, FIREBASE_ENABLED, FIREBASE_LOG} from '../../config';
 import Toast from 'react-native-toast-message';
 import * as navigation from '../services/RootNavigation';
 import {CommonActions} from '@react-navigation/native';
+import {fetchAllNotifications} from './notificationV2';
+
+// Firebase's requestPermission() is a no-op on Android, so on Android 13+
+// (API 33) the POST_NOTIFICATIONS runtime permission must be requested here,
+// otherwise pushes are delivered but never shown in the system tray.
+export async function requestAndroidNotificationPermission() {
+  if (Platform.OS !== 'android' || Platform.Version < 33) {
+    return true;
+  }
+  try {
+    const result = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+    );
+    return result === PermissionsAndroid.RESULTS.GRANTED;
+  } catch (e) {
+    console.log('POST_NOTIFICATIONS request error:', e?.message || e);
+    return false;
+  }
+}
 
 export async function requestUserPermission() {
   if (FIREBASE_ENABLED) {
     let authStatus, enabled;
+    // Result is intentionally not gating the token: the FCM token is still
+    // registered so pushes start showing if the user enables them later.
+    await requestAndroidNotificationPermission();
     try {
       authStatus = await requestPermission(getMessaging());
       console.log('authStatus', authStatus);
@@ -111,6 +134,28 @@ export const fcmUpdate = async (fcmToken, force) => {
   }
 };
 
+// FCM rotates device tokens (app data cleared, restore on a new device,
+// periodic refresh). Without this the server keeps the old token and pushes
+// silently stop. fcmUpdate() skips guests and logged-out users itself.
+// Returns the unsubscribe function.
+export const tokenRefreshListener = () => {
+  if (!FIREBASE_ENABLED) {
+    return () => {};
+  }
+  try {
+    return onTokenRefresh(getMessaging(), async newToken => {
+      try {
+        await fcmUpdate(newToken, true);
+      } catch (e) {
+        console.log('onTokenRefresh fcmUpdate error:', e?.message || e);
+      }
+    });
+  } catch (e) {
+    console.log('tokenRefreshListener error:', e?.message || e);
+    return () => {};
+  }
+};
+
 export const notificationListener = async () => {
   try {
     return onNotificationOpenedApp(getMessaging(), remoteMessage => {
@@ -144,6 +189,11 @@ export const setBackgroundMessageHandler = async (ctx, setCtx) => {
       console.log(JSON.stringify(remoteMessage));
       console.log('\n\n');
       const {title, body} = remoteMessage.notification || {};
+
+      // Refresh the list and badge now instead of waiting for the next poll.
+      if (setCtx) {
+        fetchAllNotifications(ctx, setCtx).catch(() => {});
+      }
 
       Toast.show({
         type: 'success',
