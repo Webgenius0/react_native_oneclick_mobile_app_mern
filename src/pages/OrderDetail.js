@@ -214,14 +214,26 @@ export default function OrderDetail({ route, navigation }) {
   const orderId =
     order?.id || firstItem.id || route.params?.id || '1CLK-582941';
 
-  const rawDate = order?.tarih || firstItem.tarih || order?.order_date;
-  const formattedDate = rawDate
-    ? moment(rawDate).format('MMM DD, YYYY')
-    : moment().format('MMM DD, YYYY');
+  // Server dates come as ISO ("2026-12-04") or preformatted ("Dec 04, 2026")
+  const parseDate = val => {
+    if (!val) return null;
+    const m = moment(val, [moment.ISO_8601, 'MMM DD, YYYY', 'YYYY-MM-DD HH:mm:ss'], true);
+    return m.isValid() ? m : null;
+  };
+  const rawMoment =
+    parseDate(order?.tarih) ||
+    parseDate(firstItem.tarih) ||
+    parseDate(order?.siparis_tarihi) ||
+    parseDate(order?.order_date);
+  const formattedDate = (rawMoment || moment()).format('MMM DD, YYYY');
 
-  const expectedDate = rawDate
-    ? moment(rawDate).add(3, 'days').format('MMM DD, YYYY')
-    : moment().add(3, 'days').format('MMM DD, YYYY');
+  const expectedDate =
+    order?.delivery_information?.expected_delivery ||
+    order?.expected_delivery_date ||
+    firstItem?.expected_delivery_date ||
+    (rawMoment ? rawMoment.clone() : moment())
+      .add(3, 'days')
+      .format('MMM DD, YYYY');
 
   // Status mapping
   const statusNum = parseInt(
@@ -407,7 +419,7 @@ export default function OrderDetail({ route, navigation }) {
   const displayOrderNumber =
     order?.order_number ||
     customerTracking?.order_number ||
-    (orderId ? `1CLK-${orderId}` : '1CLK-582941');
+    (orderId ? `Order #${orderId}` : '');
   const displayDate =
     order?.order_date ||
     customerTracking?.order_date ||

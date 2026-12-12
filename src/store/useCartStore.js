@@ -17,6 +17,7 @@ const devCart = [
 import { generateItemKey, isAgeOrMeasurement } from '../helpers/variantUtils';
 import { cleanProductTitle } from '../helpers/storeHelper';
 import { parsePrice, calculateConvertedPrice } from '../helpers/currencyHelper';
+import { logAddToCart } from '../helpers/metaEvents';
 
 export const normalizeCartItem = item => {
   if (!item) {
@@ -378,13 +379,15 @@ const useCartStore = create(
   persist(
     (set, get) => ({
       items: [],
-      addItem: item =>
+      addItem: item => {
+        let addedItem = null;
         set(state => {
           const currentItems = state.items || [];
           const normalizedItem = normalizeCartItem(item);
           if (!normalizedItem) {
             return { items: currentItems };
           }
+          addedItem = normalizedItem;
 
           console.log('Adding item:', normalizedItem);
           const existingIndex = currentItems.findIndex(
@@ -414,7 +417,12 @@ const useCartStore = create(
           }
 
           return { items: [{ ...normalizedItem, count: 1 }, ...currentItems] };
-        }),
+        });
+        // Meta ads: AddToCart (outside set() so the store update stays pure)
+        if (addedItem) {
+          logAddToCart(addedItem);
+        }
+      },
       removeItem: idOrUrl =>
         set(state => ({
           items: state.items.filter(i => !matchesItem(i, idOrUrl)),

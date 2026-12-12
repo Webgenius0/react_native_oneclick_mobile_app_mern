@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">1 Click</string>
+    <!-- Meta (Facebook) SDK -->
+    <string name="facebook_app_id" translatable="false">2093138784700003</string>
+    <string name="facebook_client_token" translatable="false">df9e5d2d765c742904775d17df70b269</string>
 </resources>

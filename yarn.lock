@@ -3977,6 +3977,7 @@ __metadata:
     react-native-document-picker: ^9.3.0
     react-native-dropdown-select-list: ^2.0.5
     react-native-fast-image: 8.6.3
+    react-native-fbsdk-next: 13.4.3
     react-native-gesture-handler: 2.31.0
     react-native-image-modal: ^3.0.10
     react-native-image-slider-banner: ^1.0.3
@@ -3989,6 +3990,7 @@ __metadata:
     react-native-svg: 15.12.1
     react-native-svg-transformer: ^1.5.0
     react-native-toast-message: ^2.2.0
+    react-native-tracking-transparency: 0.1.2
     react-native-webview: ^14.0.1
     react-test-renderer: 18.3.1
     typescript: 5.0.4
@@ -9837,6 +9839,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-native-fbsdk-next@npm:13.4.3":
+  version: 13.4.3
+  resolution: "react-native-fbsdk-next@npm:13.4.3"
+  peerDependencies:
+    expo: ">=47.0.0"
+    react-native: ">=0.63.3"
+  peerDependenciesMeta:
+    expo:
+      optional: true
+  checksum: 87b10aa5cf09a20df9f7b915181c0f0d844853912c2e98fae561612ccd3658de21c7f55da64d106eef5a3cab60e3551ccee4c84f3efaed48fa2aca1b0b86c1f5
+  languageName: node
+  linkType: hard
+
 "react-native-gesture-handler@npm:2.31.0":
   version: 2.31.0
   resolution: "react-native-gesture-handler@npm:2.31.0"
@@ -9987,6 +10002,16 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: d573f26371736ac21bcb9b7b9884fcf1a3739d95f2ef346aba818130f451f5506ed582f65e1bd16d1a0d5306a405e676c8737d0937214e04968ecc75ad426dca
+  languageName: node
+  linkType: hard
+
+"react-native-tracking-transparency@npm:0.1.2":
+  version: 0.1.2
+  resolution: "react-native-tracking-transparency@npm:0.1.2"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 972706c14929c3c158cd47dc908ba1c448f482f64a9a1fb2087374b5fbc4124d54dd678de7094d6ad866a75415479e6a120d3cc7e39f338fee27ee214a4b902a
   languageName: node
   linkType: hard
 

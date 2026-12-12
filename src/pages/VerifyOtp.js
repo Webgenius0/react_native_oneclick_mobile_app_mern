@@ -14,7 +14,9 @@ import AppButton from '../components/common/AppButton';
 import OtpInput from '../components/common/OtpInput';
 import IllustrationPlaceholder from '../components/common/IllustrationPlaceholder';
 import KeyboardAvoidingComponent from '../components/KeyboardAvoidingComponent';
+import ContactSupportOptions from '../components/support/ContactSupportOptions';
 import ai from '../helpers/ai';
+import { logCompleteRegistration } from '../helpers/metaEvents';
 import { setUser } from '../helpers/auth';
 import { storageSet } from '../helpers/storage';
 import { EmContext } from '../contexts/EmContext';
@@ -34,6 +36,9 @@ export default function VerifyOtp({ route, navigation }) {
   const [canResend, setCanResend] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
+  // Password reset only: WhatsApp / support contact, for codes that never arrive
+  // (wrong or fake number) or that the server can no longer send.
+  const [showSupport, setShowSupport] = useState(false);
 
   // Timer countdown
   useEffect(() => {
@@ -101,6 +106,12 @@ export default function VerifyOtp({ route, navigation }) {
           res.data.msg || `A new verification code has been sent to ${sentDesc}`,
         );
       } else {
+        if (
+          isPasswordReset &&
+          (res?.data?.code === 'sms_failed' || res?.data?.code === 'no_contact')
+        ) {
+          setShowSupport(true);
+        }
         Alert.alert(
           'Resend Failed',
           res?.data?.msg || 'Could not resend code. Please try again.',
@@ -189,6 +200,8 @@ export default function VerifyOtp({ route, navigation }) {
         const res = await ai.post('verify-otp', payload);
 
         if (res?.data && res.data.error === false) {
+          // Meta ads: the account now exists
+          logCompleteRegistration(isEmail ? 'email' : 'phone');
           const userObj = res.data.s;
           if (userObj) {
             await setUser(userObj);
@@ -278,6 +291,26 @@ export default function VerifyOtp({ route, navigation }) {
               <Text style={styles.resendCountdown}>Resend ({formattedTimer})</Text>
             )}
           </View>
+
+          {isPasswordReset && !showSupport ? (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => setShowSupport(true)}
+              style={styles.supportLink}>
+              <Text style={styles.resendQuery}>
+                Still no code?{' '}
+                <Text style={styles.resendActive}>Contact Support</Text>
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {isPasswordReset && showSupport ? (
+            <View style={styles.supportWrap}>
+              <ContactSupportOptions
+                whatsappMessage={`Hello 1 Click, I forgot my password and I am not receiving the reset code. My phone number / email is ${(identifier || target).trim()}.`}
+              />
+            </View>
+          ) : null}
 
           {/* Verify Button */}
           <AppButton
@@ -371,6 +404,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#F58423',
     textDecorationLine: 'underline',
+  },
+  supportLink: {
+    marginBottom: 16,
+  },
+  supportWrap: {
+    width: '100%',
+    marginBottom: 16,
   },
   verifyBtn: {
     width: '100%',

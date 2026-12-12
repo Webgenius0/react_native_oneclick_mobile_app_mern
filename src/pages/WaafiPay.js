@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tr, localizeApiMessage, i18n } from '../translate/i18n';
 import Toast from 'react-native-toast-message';
 import ai from '../helpers/ai';
+import { logPurchase } from '../helpers/metaEvents';
 import { CommonActions } from '@react-navigation/native';
 import { IS_LOCAL } from '../../config';
 import { getUserAgent, round } from '../helpers/common';
@@ -139,6 +140,9 @@ export default function WaafiPay({ navigation, route }) {
 
     console.log('Initiating WaafiPay payment:', data);
 
+    // Amount actually charged (updated if the amount is re-synced and retried below)
+    let paidAmount = numericTutar;
+
     try {
       let r = await ai.post('payment-waafipay', data);
       console.log('WaafiPay response:', r?.data);
@@ -204,6 +208,7 @@ export default function WaafiPay({ navigation, route }) {
                 komisyon_tutar: freshKom,
                 komisyon_yuzde: effectivePct,
               };
+              paidAmount = freshTotal;
               r = await ai.post('payment-waafipay', retryData);
               console.log('WaafiPay retry response:', r?.data);
             }
@@ -218,6 +223,7 @@ export default function WaafiPay({ navigation, route }) {
       if (r?.data?.error === false) {
         setSubmitting(false);
         useCartStore.getState().clearCart();
+        logPurchase({ amountUsd: paidAmount, orderIds: activeOrderIds, paymentMethod: 'waafipay' });
         setShowSuccessModal(true);
         return;
       } else {

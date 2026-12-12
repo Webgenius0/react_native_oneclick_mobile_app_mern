@@ -22,6 +22,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { i18n, tr } from '../translate/i18n';
 import { CommonActions } from '@react-navigation/native';
 import { getFcmToken, fcmUpdate } from '../helpers/notification';
+import {
+  COMPLETE_PROFILE_FLAG,
+  getMissingContactFields,
+} from '../components/common/CompleteProfileModal';
+import { hasUnverifiedPhone } from '../helpers/phoneVerification';
 
 export default function Login({ navigation }) {
   const { setCtx, setCtxDil } = useContext(EmContext);
@@ -83,6 +88,16 @@ export default function Login({ navigation }) {
           await AsyncStorage.removeItem('is_guest');
         } catch (e) {}
         await setUser(res.data.s);
+        const missingContact = getMissingContactFields(res.data.s);
+        if (
+          missingContact.phone ||
+          missingContact.email ||
+          hasUnverifiedPhone(res.data.s)
+        ) {
+          await storageSet(COMPLETE_PROFILE_FLAG, true);
+        } else {
+          await storageDelete(COMPLETE_PROFILE_FLAG);
+        }
         setCtx(prev => ({
           ...prev,
           user: res.data.s,

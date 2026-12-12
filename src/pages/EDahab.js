@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, tr, localizeApiMessage, i18n } from '../translate/i18n';
 import Toast from 'react-native-toast-message';
 import ai from '../helpers/ai';
+import { logPurchase } from '../helpers/metaEvents';
 import { CommonActions } from '@react-navigation/native';
 import { IS_LOCAL } from '../../config';
 import { delay, getUserAgent, round } from '../helpers/common';
@@ -60,6 +61,8 @@ export default function EDahab({ navigation, route }) {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   const isCancelledRef = useRef(false);
+  // Amount actually charged, for the Meta Purchase event (updated on re-sync retry)
+  const paidAmountRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -150,6 +153,7 @@ export default function EDahab({ navigation, route }) {
         setPolling(false);
         setSubmitting(false);
         useCartStore.getState().clearCart();
+        logPurchase({ amountUsd: paidAmountRef.current, orderIds: basePayload?.siparis_ids, paymentMethod: 'edahab' });
         setShowSuccessModal(true);
         return;
       }
@@ -236,6 +240,7 @@ export default function EDahab({ navigation, route }) {
     }
 
     const numericTutar = Number(String(tutar).replace(/[^0-9.]/g, '')) || 0;
+    paidAmountRef.current = numericTutar;
 
     const basePayload = {
       phoneNumber: phoneNumber.trim(),
@@ -327,6 +332,7 @@ export default function EDahab({ navigation, route }) {
                 odemeID: 0,
                 invoiceId: invoiceId,
               };
+              paidAmountRef.current = freshTotal;
               const retryR = await ai.post('payment-edahab', retryPayload);
               console.log('eDahab retry response:', retryR?.data);
               resData = retryR?.data;
@@ -343,6 +349,7 @@ export default function EDahab({ navigation, route }) {
         setSubmitting(false);
         setPolling(false);
         useCartStore.getState().clearCart();
+        logPurchase({ amountUsd: paidAmountRef.current, orderIds: normalizedOrderIds, paymentMethod: 'edahab' });
         setShowSuccessModal(true);
         return;
       }

@@ -48,6 +48,7 @@ import AuthWelcome from './src/pages/AuthWelcome';
 import ContinueGuest from './src/pages/ContinueGuest';
 import ChooseVerificationMethod from './src/pages/ChooseVerificationMethod';
 import VerifyOtp from './src/pages/VerifyOtp';
+import VerifyPhoneOtp from './src/pages/VerifyPhoneOtp';
 import AccountCreatedSuccess from './src/pages/AccountCreatedSuccess';
 import ForgotPassword from './src/pages/ForgotPassword';
 import SetNewPassword from './src/pages/SetNewPassword';
@@ -77,6 +78,7 @@ import { EXPRESS } from './config.js';
 import BannerList from './src/pages/BannerList.js';
 import ReviewOrder from './src/pages/ReviewOrder.js';
 import TrackOrder from './src/pages/TrackOrder.js';
+import CompleteProfileModal from './src/components/common/CompleteProfileModal';
 
 function AuthAfterTabNavigator() {
   const { ctx } = useContext(EmContext);
@@ -85,6 +87,7 @@ function AuthAfterTabNavigator() {
   };
 
   return (
+    <>
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
@@ -176,6 +179,8 @@ function AuthAfterTabNavigator() {
         }}
       />
     </Tab.Navigator>
+    <CompleteProfileModal />
+    </>
   );
 }
 
@@ -324,6 +329,11 @@ export default function AppNavigator() {
         <Stack.Screen
           name="VerifyOtp"
           component={VerifyOtp}
+          options={headerOptionNoTitle}
+        />
+        <Stack.Screen
+          name="VerifyPhoneOtp"
+          component={VerifyPhoneOtp}
           options={headerOptionNoTitle}
         />
         <Stack.Screen
