@@ -21,12 +21,19 @@ import ai from '../helpers/ai';
 import { tr } from '../translate/i18n';
 import { storageGet, storageSet } from '../helpers/storage';
 import { setUser, resolveAvatarUrl } from '../helpers/auth';
+import { isPhoneVerified, startPhoneVerification } from '../helpers/phoneVerification';
 import AppHeader from '../components/common/AppHeader';
 import DocumentPicker from 'react-native-document-picker';
 import Svg, { Path } from 'react-native-svg';
 import ProfileIcon from '../assets/svg/profile1.svg';
 
 const { width } = Dimensions.get('window');
+
+// Phone-only registrations get a placeholder email (user_<digits>@1clicktoshop.com); show it as empty.
+const realEmail = user => {
+  const e = (user?.email || user?.eposta || '').trim();
+  return /^user_\d*@1clicktoshop\.com$/i.test(e) ? '' : e;
+};
 
 export default function PersonalInformation({ navigation }) {
   const { ctx, setCtx } = useContext(EmContext);
@@ -43,11 +50,12 @@ export default function PersonalInformation({ navigation }) {
   const [saving, setSaving] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState(null);
+  const [sendingCode, setSendingCode] = useState(false);
 
   // Form state
   const [fullName, setFullName] = useState(initialUser.ad || initialUser.name || '');
   const [phoneNumber, setPhoneNumber] = useState(initialUser.tel || '');
-  const [emailAddress, setEmailAddress] = useState(initialUser.email || initialUser.eposta || '');
+  const [emailAddress, setEmailAddress] = useState(realEmail(initialUser));
   const [city, setCity] = useState(initialUser.sehir || initialUser.adres || '');
 
   const fetchData = async (isRefresh = false) => {
@@ -61,7 +69,7 @@ export default function PersonalInformation({ navigation }) {
         setState(prev => ({ ...prev, s: currentUser }));
         setFullName(prev => prev || currentUser.ad || currentUser.name || '');
         setPhoneNumber(prev => prev || currentUser.tel || '');
-        setEmailAddress(prev => prev || currentUser.email || currentUser.eposta || '');
+        setEmailAddress(prev => prev || realEmail(currentUser));
         setCity(prev => prev || currentUser.sehir || currentUser.adres || '');
       }
 
@@ -87,7 +95,7 @@ export default function PersonalInformation({ navigation }) {
 
       if (userData.ad || userData.name) setFullName(userData.ad || userData.name);
       if (userData.tel) setPhoneNumber(userData.tel);
-      const resolvedEmail = userData.email || userData.eposta || '';
+      const resolvedEmail = realEmail(userData);
       if (resolvedEmail) setEmailAddress(resolvedEmail);
       if (userData.sehir || userData.adres) setCity(userData.sehir || userData.adres);
     } catch (err) {
@@ -237,7 +245,7 @@ export default function PersonalInformation({ navigation }) {
     const s = state.s || {};
     setFullName(s.ad || s.name || '');
     setPhoneNumber(s.tel || '');
-    setEmailAddress(s.email || s.eposta || '');
+    setEmailAddress(realEmail(s));
     setCity(s.sehir || s.adres || '');
     setSelectedAvatar(null);
     setAvatarError(false);
@@ -250,6 +258,22 @@ export default function PersonalInformation({ navigation }) {
   const subTextColor = isDark ? '#9CA3AF' : '#64748B';
   const borderColor = isDark ? '#374151' : '#E5E7EB';
   const inputBg = isDark ? '#1F2937' : '#FFFFFF';
+
+  // Verification status of the saved phone number (admin "Phone Verification").
+  // Hidden while a different, unsaved number is being typed in.
+  const savedUser = { ...(state.s || {}), ...(ctx?.user || {}) };
+  const savedPhone = String(savedUser.tel || '').trim();
+  const showPhoneStatus = savedPhone !== '' && phoneNumber.trim() === savedPhone;
+  const phoneVerified = showPhoneStatus && isPhoneVerified(savedUser);
+
+  const handleVerifyPhone = async () => {
+    if (sendingCode) {
+      return;
+    }
+    setSendingCode(true);
+    await startPhoneVerification(navigation, setCtx);
+    setSendingCode(false);
+  };
   const userAvatarUri = resolveAvatarUrl(state.s || ctx?.user);
   const displayAvatarUri = selectedAvatar?.uri || userAvatarUri;
 
@@ -348,6 +372,29 @@ export default function PersonalInformation({ navigation }) {
                 </TouchableOpacity>
               </View>
 
+              {/* Customer Code (read-only, system generated) */}
+              {!!(state.s?.kod || ctx?.user?.kod) && (
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: subTextColor }]}>
+                    {tr('Müşteri Kodu') || 'Customer Code'}
+                  </Text>
+                  <View
+                    style={[
+                      styles.fieldBox,
+                      {
+                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                        borderColor: borderColor,
+                      },
+                    ]}>
+                    <Text
+                      selectable
+                      style={[styles.fieldInput, { color: textColor }]}>
+                      {state.s?.kod || ctx?.user?.kod}
+                    </Text>
+                  </View>
+                </View>
+              )}
+
               {/* Field 1: Full Name */}
               <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: subTextColor }]}>
@@ -391,6 +438,22 @@ export default function PersonalInformation({ navigation }) {
                     placeholderTextColor={subTextColor}
                   />
                 </View>
+                {phoneVerified ? (
+                  <Text style={[styles.phoneStatus, styles.phoneStatusOk]}>
+                    {tr('Verified') || 'Verified'}
+                  </Text>
+                ) : showPhoneStatus && !isEditing ? (
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    disabled={sendingCode}
+                    onPress={handleVerifyPhone}>
+                    <Text style={[styles.phoneStatus, styles.phoneStatusPending]}>
+                      {sendingCode
+                        ? tr('Sending code...') || 'Sending code...'
+                        : tr('Not verified · Verify now') || 'Not verified · Verify now'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
 
               {/* Field 3: Email address */}
@@ -566,6 +629,17 @@ const styles = StyleSheet.create({
   },
 
   // Fields
+  phoneStatus: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+  phoneStatusOk: {
+    color: '#16A34A',
+  },
+  phoneStatusPending: {
+    color: '#F67922',
+  },
   fieldGroup: {
     marginBottom: 18,
   },

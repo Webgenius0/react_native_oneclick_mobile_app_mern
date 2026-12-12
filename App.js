@@ -15,6 +15,7 @@ import { useScriptServiceStore } from './src/store/useScriptServiceStore';
 import { useSheinPriceStore } from './src/store/useSheinPriceStore';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ErrorBoundary from './src/components/common/ErrorBoundary';
+import { initMetaSdk } from './src/helpers/metaEvents';
 
 // @ts-ignore
 const App = () => {
@@ -99,11 +100,29 @@ const App = () => {
   useEffect(() => {
     let unsubscribeTokenRefresh = null;
     if (FIREBASE_ENABLED) {
-      requestUserPermission();
       notificationListener();
       setBackgroundMessageHandler(ctx, setCtx);
       unsubscribeTokenRefresh = tokenRefreshListener();
     }
+
+    // Notification prompt first, then the Meta SDK (which shows the iOS
+    // "Allow tracking?" prompt): iOS only shows one system prompt at a time.
+    // Android has no tracking prompt, so the SDK starts right away there.
+    if (Platform.OS !== 'ios') {
+      initMetaSdk();
+    }
+    (async () => {
+      if (FIREBASE_ENABLED) {
+        try {
+          await requestUserPermission();
+        } catch (permErr) {
+          console.log('Notification permission error:', permErr);
+        }
+      }
+      if (Platform.OS === 'ios') {
+        await initMetaSdk();
+      }
+    })();
     checkVersion();
 
     // Translate script'i uygulama açılışında fetch et

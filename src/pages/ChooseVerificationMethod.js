@@ -24,18 +24,48 @@ export default function ChooseVerificationMethod({ route, navigation }) {
   const [selectedMethod, setSelectedMethod] = useState('phone'); // 'phone' | 'email'
   const [loading, setLoading] = useState(false);
 
-  const handleSendCode = () => {
+  // Sends the request and waits for the server's answer. Returns true on success;
+  // on an error (e.g. the hourly code limit) shows the server's message and
+  // returns false, so the user stays on this screen.
+  const sendAndCheck = async (endpoint, payload) => {
+    setLoading(true);
+    try {
+      const res = await ai.post(endpoint, payload);
+      const data = res?.data || {};
+      if (data.error === false) {
+        return true;
+      }
+      Alert.alert('Could not send code', data.msg || 'Could not send the verification code. Please try again.');
+      return false;
+    } catch (err) {
+      console.log(`${endpoint} dispatch error:`, err?.message || err);
+      Alert.alert(
+        'Could not send code',
+        err?.response?.data?.msg || 'Could not send the verification code. Please check your connection and try again.',
+      );
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendCode = async () => {
+    if (loading) {
+      return;
+    }
+
     if (isPasswordReset) {
       const isPhone = selectedMethod === 'phone';
       const cleanTarget = (isPhone ? (phone || email) : (email || phone || '')).trim();
-      ai.post('forget-password', {
+      const ok = await sendAndCheck('forget-password', {
         identifier: cleanTarget,
         email: cleanTarget,
         phone: cleanTarget,
         method: selectedMethod,
-      }).catch(err => {
-        console.log('Forget-password background dispatch note:', err?.message || err);
       });
+      if (!ok) {
+        return;
+      }
       navigation.navigate('VerifyOtp', {
         method: selectedMethod,
         target: cleanTarget,
@@ -78,13 +108,11 @@ export default function ChooseVerificationMethod({ route, navigation }) {
     };
 
     // Dispatch register API request with method: "phone" or "email"
-    ai.post('register', payload).then(res => {
-      console.log('Register dispatched successfully:', res?.data);
-    }).catch(err => {
-      console.log('Register background dispatch note:', err?.message || err);
-    });
+    const ok = await sendAndCheck('register', payload);
+    if (!ok) {
+      return;
+    }
 
-    // Seamlessly navigate to VerifyOtp screen
     navigation.navigate('VerifyOtp', {
       method: selectedMethod,
       target: activeTarget,

@@ -17,6 +17,7 @@ import AppHeader from '../components/common/AppHeader';
 import AppCheckbox from '../components/common/AppCheckbox';
 import { EmContext } from '../contexts/EmContext';
 import ai from '../helpers/ai';
+import { logInitiateCheckout } from '../helpers/metaEvents';
 import { round } from '../helpers/common';
 
 const DEFAULT_PAYMENT_METHODS = [
@@ -71,6 +72,16 @@ export default function PaymentStart({ navigation, route }) {
   const [methods, setMethods] = useState(DEFAULT_PAYMENT_METHODS);
   const [selectedMethodId, setSelectedMethodId] = useState('waafipay');
   const [isProcessing, setIsProcessing] = useState(false);
+
+  // Meta ads: InitiateCheckout, once when the payment screen opens
+  useEffect(() => {
+    logInitiateCheckout({
+      amountUsd: initialTutar,
+      orderIds: uniqueIncomingIds,
+      numItems: itemCountParam,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     async function fetchPaymentMethods() {

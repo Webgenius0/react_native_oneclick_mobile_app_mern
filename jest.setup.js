@@ -174,3 +174,17 @@ if (!global.fetch) {
   });
 }
 
+
+// Meta SDK + iOS App Tracking Transparency (native modules)
+jest.mock('react-native-fbsdk-next', () => ({
+  AppEventsLogger: { logEvent: jest.fn(), logPurchase: jest.fn() },
+  AEMReporterIOS: { logAEMEvent: jest.fn() },
+  Settings: {
+    initializeSDK: jest.fn(),
+    setAdvertiserTrackingEnabled: jest.fn(() => Promise.resolve(true)),
+  },
+}));
+jest.mock('react-native-tracking-transparency', () => ({
+  getTrackingStatus: jest.fn(() => Promise.resolve('authorized')),
+  requestTrackingPermission: jest.fn(() => Promise.resolve('authorized')),
+}));

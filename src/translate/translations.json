@@ -1,5 +1,10 @@
 {
     "en": {
+        "Complete your profile": "Complete your profile",
+        "Please add your phone and email to your profile.": "Please add your phone and email to your profile.",
+        "Please add your phone number to your profile.": "Please add your phone number to your profile.",
+        "Please add your email to your profile.": "Please add your email to your profile.",
+        "Go to Personal Information": "Go to Personal Information",
         "Express": "Express",
         "Müşteri Kodu": "Customer Code",
         "Müşteri Kodu, Telefon veya Eposta": "Customer Code, Phone or E-mail",
@@ -454,6 +459,11 @@
         "Ödeme tutarı değişti; lütfen siparişleri yenileyiniz": "Payment amount has changed; please refresh and try again."
     },
     "som": {
+        "Complete your profile": "Dhammaystir xogtaada",
+        "Please add your phone and email to your profile.": "Fadlan ku dar lambarka taleefankaaga iyo iimaylkaaga xogtaada.",
+        "Please add your phone number to your profile.": "Fadlan ku dar lambarka taleefankaaga xogtaada.",
+        "Please add your email to your profile.": "Fadlan ku dar iimaylkaaga xogtaada.",
+        "Go to Personal Information": "U gudub Xogta Shakhsiga",
         "Express": "Express",
         "Müşteri Kodu": "Lambarka Macmiilka",
         "Müşteri Kodu, Telefon veya Eposta": "Lambarka Macmiilka, Taleefanka ama E-mailka",
