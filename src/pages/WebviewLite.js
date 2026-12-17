@@ -80,7 +80,11 @@ export default function WebviewLite({ route, navigation }) {
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <View style={styles.headerCartButton}>
-            <CartIcon width={20} height={20} fill={Colors.primary || '#F67922'} />
+            <CartIcon
+              width={Platform.OS === 'ios' ? 18 : 20}
+              height={Platform.OS === 'ios' ? 18 : 20}
+              fill={Colors.primary || '#F67922'}
+            />
           </View>
           {cartCount > 0 && (
             <View style={styles.headerCartBadge}>
@@ -185,20 +189,31 @@ export default function WebviewLite({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  headerCartTouch: {
-    paddingTop: 5,
-    paddingRight: 6,
-    paddingBottom: 2,
-    paddingLeft: 2,
-    marginRight: 6,
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headerCartTouch: Platform.select({
+    ios: {
+      paddingTop: 4,
+      paddingRight: 6,
+      paddingBottom: 2,
+      paddingLeft: 2,
+      position: 'relative',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    default: {
+      paddingTop: 5,
+      paddingRight: 6,
+      paddingBottom: 2,
+      paddingLeft: 2,
+      marginRight: 6,
+      position: 'relative',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  }),
   headerCartButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: Platform.OS === 'ios' ? 34 : 38,
+    height: Platform.OS === 'ios' ? 34 : 38,
+    borderRadius: Platform.OS === 'ios' ? 10 : 12,
     backgroundColor: '#FFE4D0',
     borderWidth: 1.5,
     borderColor: '#F67922',
