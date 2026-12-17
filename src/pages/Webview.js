@@ -30,13 +30,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  // iOS centers header items vertically and keeps its own trailing margin, so
-  // both buttons get the same even padding there (room for the cart badge) and
-  // no extra right margin. The offsets below are tuned for the Android toolbar.
+  // iOS navigation bar has a 44pt height limit and tight trailing spacing, so
+  // keep iOS buttons compact (34x34 + 6pt vertical padding = 40pt) and aligned
+  // on the same baseline, matching the Android toolbar look without clipping.
   headerHomeTouch: Platform.select({
     ios: {
-      padding: 4,
-      marginRight: 4,
+      paddingTop: 4,
+      paddingBottom: 2,
+      paddingHorizontal: 2,
+      marginRight: 6,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -51,7 +53,10 @@ const styles = StyleSheet.create({
   }),
   headerCartTouch: Platform.select({
     ios: {
-      padding: 4,
+      paddingTop: 4,
+      paddingRight: 6,
+      paddingBottom: 2,
+      paddingLeft: 2,
       position: 'relative',
       alignItems: 'center',
       justifyContent: 'center',
@@ -68,9 +73,9 @@ const styles = StyleSheet.create({
     },
   }),
   headerCartButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: Platform.OS === 'ios' ? 34 : 38,
+    height: Platform.OS === 'ios' ? 34 : 38,
+    borderRadius: Platform.OS === 'ios' ? 10 : 12,
     backgroundColor: '#FFE4D0',
     borderWidth: 1.5,
     borderColor: '#F67922',
@@ -1361,6 +1366,8 @@ export default function Webview({ route, navigation }) {
     navigation.navigate('AuthAfter', { screen: 'Home' });
   }, [navigation]);
 
+  const headerIconSize = Platform.OS === 'ios' ? 18 : 20;
+
   const renderHeaderRight = useCallback(
     () => (
       <View style={styles.headerRightRow}>
@@ -1372,7 +1379,11 @@ export default function Webview({ route, navigation }) {
           accessibilityLabel="Home"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}>
           <View style={styles.headerCartButton}>
-            <HomeIcon width={20} height={20} fill={Colors.primary || '#F67922'} />
+            <HomeIcon
+              width={headerIconSize}
+              height={headerIconSize}
+              fill={Colors.primary || '#F67922'}
+            />
           </View>
         </TouchableOpacity>
         <TouchableOpacity
@@ -1383,7 +1394,11 @@ export default function Webview({ route, navigation }) {
           accessibilityLabel="Shopping Cart"
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}>
           <View style={styles.headerCartButton}>
-            <CartIcon width={20} height={20} fill={Colors.primary || '#F67922'} />
+            <CartIcon
+              width={headerIconSize}
+              height={headerIconSize}
+              fill={Colors.primary || '#F67922'}
+            />
           </View>
           {cartCount > 0 && (
             <View style={styles.headerCartBadge}>
@@ -1395,7 +1410,7 @@ export default function Webview({ route, navigation }) {
         </TouchableOpacity>
       </View>
     ),
-    [cartCount, handleOpenCart, handleGoHome],
+    [cartCount, handleOpenCart, handleGoHome, headerIconSize],
   );
 
   const isAddingRef = useRef(false);
