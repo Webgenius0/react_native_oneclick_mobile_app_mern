@@ -425,7 +425,7 @@ export default function Account({ navigation }) {
             </View>
 
             <Text style={[styles.versionText, { color: subTextColor }]}>
-              1 Click version 1.0.0
+              1 Click version 2.0
             </Text>
           </View>
         ) : (
@@ -624,7 +624,7 @@ export default function Account({ navigation }) {
             </TouchableOpacity>
 
             <Text style={[styles.versionText, { color: subTextColor }]}>
-              1 Click version 1.0.0
+              1 Click version 2.0
             </Text>
           </View>
         )}

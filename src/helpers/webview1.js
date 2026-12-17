@@ -800,9 +800,18 @@ export const getMetaTagPriceAndCurrency = page_url => {
               }
             }
 
-            // Currency detection for iHerb
+            // Currency detection for iHerb.
+            // iHerb lets the user pick a display currency on any subdomain (ae./sa. can show $),
+            // so trust the page's own currency signals before guessing from the subdomain.
             if (price && !currency) {
-              if (host.indexOf('sa.iherb.com') > -1 || href.indexOf('sa.iherb.com') > -1) {
+              var ihCurMeta = document.querySelector('meta[property="og:price:currency"], meta[property="product:price:currency"], meta[itemprop="priceCurrency"]');
+              var ihCurMetaVal = ihCurMeta ? String(ihCurMeta.getAttribute('content') || '').trim().toUpperCase() : '';
+              var ihPriceBoxText = ihShowEl ? String(ihShowEl.innerText || ihShowEl.textContent || '') : '';
+              if (/^[A-Z]{3}$/.test(ihCurMetaVal)) {
+                currency = ihCurMetaVal;
+              } else if (ihPriceBoxText.indexOf('$') > -1 || String(rawPriceText || '').indexOf('$') > -1) {
+                currency = 'USD';
+              } else if (host.indexOf('sa.iherb.com') > -1 || href.indexOf('sa.iherb.com') > -1) {
                 currency = 'SAR';
               } else if (host.indexOf('ae.iherb.com') > -1 || href.indexOf('ae.iherb.com') > -1) {
                 currency = 'AED';
@@ -2895,9 +2904,18 @@ export const getProductSnapshotBridge = page_url => {
               }
             }
 
-            // Currency detection for iHerb
+            // Currency detection for iHerb.
+            // iHerb lets the user pick a display currency on any subdomain (ae./sa. can show $),
+            // so trust the page's own currency signals before guessing from the subdomain.
             if (snapshot.price && !snapshot.currency) {
-              if (host.indexOf('sa.iherb.com') > -1 || href.indexOf('sa.iherb.com') > -1) {
+              var ihCurMeta = document.querySelector('meta[property="og:price:currency"], meta[property="product:price:currency"], meta[itemprop="priceCurrency"]');
+              var ihCurMetaVal = ihCurMeta ? String(ihCurMeta.getAttribute('content') || '').trim().toUpperCase() : '';
+              var ihPriceBoxText = ihShowEl ? String(ihShowEl.innerText || ihShowEl.textContent || '') : '';
+              if (/^[A-Z]{3}$/.test(ihCurMetaVal)) {
+                snapshot.currency = ihCurMetaVal;
+              } else if (ihPriceBoxText.indexOf('$') > -1) {
+                snapshot.currency = 'USD';
+              } else if (host.indexOf('sa.iherb.com') > -1 || href.indexOf('sa.iherb.com') > -1) {
                 snapshot.currency = 'SAR';
               } else if (host.indexOf('ae.iherb.com') > -1 || href.indexOf('ae.iherb.com') > -1) {
                 snapshot.currency = 'AED';

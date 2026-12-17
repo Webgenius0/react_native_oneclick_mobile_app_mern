@@ -246,6 +246,89 @@ export const getOrderGroupId = record => {
 export const buildTrackingParams = (orderId, grupId) =>
   Number(grupId) > 0 ? { grupID: grupId } : { id: orderId };
 
+/** Background / foreground colors for each backend badge color. */
+export const BADGE_COLORS = {
+  green: { bg: '#DCFCE7', fg: '#16A34A' },
+  red: { bg: '#FEE2E2', fg: '#DC2626' },
+  orange: { bg: '#FEF3C7', fg: '#D97706' },
+  blue: { bg: '#EFF6FF', fg: '#2563EB' },
+};
+
+export const getBadgeColors = color =>
+  BADGE_COLORS[normalizeText(color)] || BADGE_COLORS.blue;
+
+/**
+ * The status tab an order or sub-order belongs to, or null when the record
+ * carries no status at all (older API responses without per-item `durum`).
+ */
+export const getItemStatusTab = item => {
+  if (!item) return null;
+  const hasStatus =
+    (item.durum !== undefined && item.durum !== null) ||
+    item.app_status ||
+    item.app_status_text ||
+    item.durum_text;
+  return hasStatus ? getTabById(getOrderStatusCategory(item)) || null : null;
+};
+
+/**
+ * Whether an order list card shows "Track Order": a group is trackable while
+ * any of its items still is, even if another item is delivered or cancelled.
+ */
+export const isOrderCardTrackable = card => {
+  if (!card) return false;
+  const items =
+    Array.isArray(card.orders) && card.orders.length > 0 ? card.orders : [card];
+  return items.some(item => {
+    const tab = getTabById(getOrderStatusCategory(item));
+    return tab ? tab.canTrack !== false : true;
+  });
+};
+
+/**
+ * One entry per item of a GET /api/order-tracking response. Groups return
+ * `group_tracking` (a timeline per item); a single order returns `tracking`.
+ */
+export const buildTrackedItems = data => {
+  if (!data || typeof data !== 'object') return [];
+  const list =
+    Array.isArray(data.group_tracking) && data.group_tracking.length > 0
+      ? data.group_tracking
+      : data.tracking
+      ? [data.tracking]
+      : [];
+  return list
+    .filter(t => t && t.error !== true && t.customer_tracking)
+    .map(t => {
+      const item = t.item || {};
+      const id = Number(item.id || t.order_id) || 0;
+      return {
+        id,
+        title: item.title || `Item #${id}`,
+        image: item.image || null,
+        marketplace: item.marketplace || '',
+        statusChangedAt: t.status_changed_at || null,
+        customerTracking: t.customer_tracking,
+      };
+    });
+};
+
+/**
+ * Which item the tracking page opens on: the item the user tapped, else the
+ * item the server reports as most recently changed, else the newest
+ * `statusChangedAt` ("YYYY-MM-DD HH:mm:ss" sorts as a string).
+ */
+export const pickDefaultTrackedItemId = (items, focusOrderId, latestChangedId) => {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const find = id =>
+    id != null && id !== '' ? items.find(i => String(i.id) === String(id)) : null;
+  const picked = find(focusOrderId) || find(latestChangedId);
+  if (picked) return picked.id;
+  return items.reduce((best, item) =>
+    (item.statusChangedAt || '') >= (best.statusChangedAt || '') ? item : best,
+  ).id;
+};
+
 /**
  * Robustly normalizes an order card or order group from the server:
  * - Fixes status and badge color mismatches (e.g. durum 6 Delivered with blue badge)

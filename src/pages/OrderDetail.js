@@ -24,6 +24,8 @@ import WhatsAppIcon from '../assets/svg/whatsapp.svg';
 import { useOrderStore } from '../store/useOrderStore';
 import {
   buildTrackingParams,
+  getBadgeColors,
+  getItemStatusTab,
   getOrderGroupId,
   normalizeOrderRecord,
 } from '../helpers/orderStatus';
@@ -688,59 +690,107 @@ export default function OrderDetail({ route, navigation }) {
                 item.link || item.url || '',
               );
 
+              // Each item has its own status; older API responses omit it
+              const itemStatusTab = getItemStatusTab(item);
+              const itemBadge = itemStatusTab
+                ? getBadgeColors(itemStatusTab.badgeColor)
+                : null;
+              const itemOrderId = item.id || orderId;
+
               return (
                 <View
                   key={item.id ? `item-${item.id}` : `idx-${idx}`}
                   style={[
-                    styles.itemRow,
+                    styles.itemBlock,
                     idx < ordersList.length - 1 && {
                       borderBottomWidth: 1,
                       borderBottomColor: borderColor,
                     },
                   ]}>
-                  <View
-                    style={[
-                      styles.itemThumbWrap,
-                      { borderColor: borderColor },
-                    ]}>
-                    {imgUri ? (
-                      <FastImage
-                        source={{ uri: imgUri }}
-                        style={styles.itemThumb}
-                        resizeMode={FastImage.resizeMode.contain}
-                      />
-                    ) : (
-                      <View style={styles.placeholderThumb}>
-                        <Text style={styles.placeholderText}>IMG</Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={styles.itemContentCol}>
-                    <Text
-                      numberOfLines={2}
-                      style={[styles.itemName, { color: textColor }]}>
-                      {itemName}
-                    </Text>
-                    {variantDetails ? (
-                      <Text
-                        numberOfLines={1}
-                        style={[styles.itemSub, { color: subTextColor }]}>
-                        {variantDetails}
-                      </Text>
-                    ) : null}
-                    <Text style={[styles.itemSub, { color: subTextColor }]}>
-                      {tr('Qty') || 'Qty'}: {itemQty}
-                    </Text>
-                  </View>
-
-                  <View style={styles.itemRightCol}>
-                    <View style={styles.storeBadge}>
-                      <Text style={styles.storeBadgeText}>{store}</Text>
+                  <View style={styles.itemRow}>
+                    <View
+                      style={[
+                        styles.itemThumbWrap,
+                        { borderColor: borderColor },
+                      ]}>
+                      {imgUri ? (
+                        <FastImage
+                          source={{ uri: imgUri }}
+                          style={styles.itemThumb}
+                          resizeMode={FastImage.resizeMode.contain}
+                        />
+                      ) : (
+                        <View style={styles.placeholderThumb}>
+                          <Text style={styles.placeholderText}>IMG</Text>
+                        </View>
+                      )}
                     </View>
-                    <Text style={[styles.itemPrice, { color: textColor }]}>
-                      ${itemPrice}
-                    </Text>
+
+                    <View style={styles.itemContentCol}>
+                      <Text
+                        numberOfLines={2}
+                        style={[styles.itemName, { color: textColor }]}>
+                        {itemName}
+                      </Text>
+                      {variantDetails ? (
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.itemSub, { color: subTextColor }]}>
+                          {variantDetails}
+                        </Text>
+                      ) : null}
+                      <Text style={[styles.itemSub, { color: subTextColor }]}>
+                        {tr('Qty') || 'Qty'}: {itemQty}
+                      </Text>
+                    </View>
+
+                    <View style={styles.itemRightCol}>
+                      <View style={styles.storeBadge}>
+                        <Text style={styles.storeBadgeText}>{store}</Text>
+                      </View>
+                      <Text style={[styles.itemPrice, { color: textColor }]}>
+                        ${itemPrice}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.itemFooter}>
+                    {itemStatusTab ? (
+                      <View
+                        style={[
+                          styles.itemStatusChip,
+                          { backgroundColor: itemBadge.bg },
+                        ]}>
+                        <Text
+                          style={[
+                            styles.itemStatusChipText,
+                            { color: itemBadge.fg },
+                          ]}>
+                          {tr(itemStatusTab.statusText) || itemStatusTab.statusText}
+                        </Text>
+                      </View>
+                    ) : (
+                      <View />
+                    )}
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        navigation.navigate('TrackOrder', {
+                          id: itemOrderId,
+                          grupID:
+                            Number(route.params?.grupID) > 0
+                              ? route.params.grupID
+                              : getOrderGroupId(order),
+                          focusOrderId: itemOrderId,
+                          s: order,
+                          formattedDate: displayDate,
+                        });
+                      }}
+                      style={styles.itemTrackBtn}>
+                      <Text style={styles.itemTrackBtnText}>
+                        {tr('Track Order') || 'Track Order'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               );
@@ -1048,10 +1098,41 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  itemBlock: {
+    paddingVertical: 12,
+  },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+  },
+  itemFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    marginLeft: 62,
+  },
+  itemStatusChip: {
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  itemStatusChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  itemTrackBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+  },
+  itemTrackBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EA580C',
   },
   itemThumbWrap: {
     width: 50,

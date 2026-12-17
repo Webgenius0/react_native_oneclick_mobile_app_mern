@@ -8,6 +8,7 @@ import Toast from 'react-native-toast-message';
 import GlobalStyle from '../assets/GlobalStyle';
 import Colors from '../assets/Colors';
 import CartIcon from '../assets/svg/cart.svg';
+import HomeIcon from '../assets/svg/home.svg';
 import { useCartStore } from '../store/useCartStore';
 import { delay } from '../helpers/common';
 import AddToCart from '../components/webview/AddToCart';
@@ -25,16 +26,47 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  headerCartTouch: {
-    paddingTop: 5,
-    paddingRight: 6,
-    paddingBottom: 2,
-    paddingLeft: 2,
-    marginRight: 6,
-    position: 'relative',
+  headerRightRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
   },
+  // iOS centers header items vertically and keeps its own trailing margin, so
+  // both buttons get the same even padding there (room for the cart badge) and
+  // no extra right margin. The offsets below are tuned for the Android toolbar.
+  headerHomeTouch: Platform.select({
+    ios: {
+      padding: 4,
+      marginRight: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    default: {
+      paddingTop: 5,
+      paddingBottom: 2,
+      paddingLeft: 2,
+      marginRight: 6,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  }),
+  headerCartTouch: Platform.select({
+    ios: {
+      padding: 4,
+      position: 'relative',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    default: {
+      paddingTop: 5,
+      paddingRight: 6,
+      paddingBottom: 2,
+      paddingLeft: 2,
+      marginRight: 6,
+      position: 'relative',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  }),
   headerCartButton: {
     width: 38,
     height: 38,
@@ -1325,28 +1357,45 @@ export default function Webview({ route, navigation }) {
     navigation.navigate('Cart');
   }, [navigation]);
 
+  const handleGoHome = useCallback(() => {
+    navigation.navigate('AuthAfter', { screen: 'Home' });
+  }, [navigation]);
+
   const renderHeaderRight = useCallback(
     () => (
-      <TouchableOpacity
-        onPress={handleOpenCart}
-        style={styles.headerCartTouch}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel="Shopping Cart"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-        <View style={styles.headerCartButton}>
-          <CartIcon width={20} height={20} fill={Colors.primary || '#F67922'} />
-        </View>
-        {cartCount > 0 && (
-          <View style={styles.headerCartBadge}>
-            <Text style={styles.headerCartBadgeText}>
-              {cartCount > 99 ? '99+' : cartCount}
-            </Text>
+      <View style={styles.headerRightRow}>
+        <TouchableOpacity
+          onPress={handleGoHome}
+          style={styles.headerHomeTouch}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Home"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}>
+          <View style={styles.headerCartButton}>
+            <HomeIcon width={20} height={20} fill={Colors.primary || '#F67922'} />
           </View>
-        )}
-      </TouchableOpacity>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={handleOpenCart}
+          style={styles.headerCartTouch}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Shopping Cart"
+          hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}>
+          <View style={styles.headerCartButton}>
+            <CartIcon width={20} height={20} fill={Colors.primary || '#F67922'} />
+          </View>
+          {cartCount > 0 && (
+            <View style={styles.headerCartBadge}>
+              <Text style={styles.headerCartBadgeText}>
+                {cartCount > 99 ? '99+' : cartCount}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </View>
     ),
-    [cartCount, handleOpenCart],
+    [cartCount, handleOpenCart, handleGoHome],
   );
 
   const isAddingRef = useRef(false);
@@ -1713,6 +1762,8 @@ export default function Webview({ route, navigation }) {
               // Carrefour
               'img[src*="carrefour"]',
               'img[data-src*="carrefour"]',
+              'img[src*="cdn.mafrservices.com"]',
+              'img[data-src*="cdn.mafrservices.com"]',
 
               'img.product-image'
             ];
@@ -2036,9 +2087,18 @@ export default function Webview({ route, navigation }) {
                   }
                 }
 
-                // Currency detection for iHerb
+                // Currency detection for iHerb.
+                // iHerb lets the user pick a display currency on any subdomain (ae./sa. can show $),
+                // so trust the page's own currency signals before guessing from the subdomain.
                 if (price && !currency) {
-                  if (host.indexOf('sa.iherb.com') > -1 || href.indexOf('sa.iherb.com') > -1) {
+                  var ihCurMeta = document.querySelector('meta[property="og:price:currency"], meta[property="product:price:currency"], meta[itemprop="priceCurrency"]');
+                  var ihCurMetaVal = ihCurMeta ? String(ihCurMeta.getAttribute('content') || '').trim().toUpperCase() : '';
+                  var ihPriceBoxText = ihShowEl ? String(ihShowEl.innerText || ihShowEl.textContent || '') : '';
+                  if (/^[A-Z]{3}$/.test(ihCurMetaVal)) {
+                    currency = ihCurMetaVal;
+                  } else if (ihPriceBoxText.indexOf('$') > -1 || String(rawPriceText || '').indexOf('$') > -1) {
+                    currency = 'USD';
+                  } else if (host.indexOf('sa.iherb.com') > -1 || href.indexOf('sa.iherb.com') > -1) {
                     currency = 'SAR';
                   } else if (host.indexOf('ae.iherb.com') > -1 || href.indexOf('ae.iherb.com') > -1) {
                     currency = 'AED';
@@ -3641,9 +3701,9 @@ export default function Webview({ route, navigation }) {
           finalCurrency = 'USD';
         } else if (isAudPrice || rawCurrency === 'AUD') {
           finalCurrency = 'AUD';
-        } else if (priceHasSar || currentUrlRef.current.includes('sa.iherb.com')) {
+        } else if (priceHasSar) {
           finalCurrency = 'SAR';
-        } else if (priceHasAed || isLifePharmacy || currentUrlRef.current.includes('ae.iherb.com') || currentUrlRef.current.includes('carrefour')) {
+        } else if (priceHasAed || isLifePharmacy || currentUrlRef.current.includes('carrefour')) {
           finalCurrency = 'AED';
         } else if (rawCurrency === 'AED') {
           finalCurrency = 'AED';
@@ -3651,6 +3711,11 @@ export default function Webview({ route, navigation }) {
           finalCurrency = 'SAR';
         } else if (rawCurrency === 'USD' || rawCurrency === '$') {
           finalCurrency = 'USD';
+        } else if (currentUrlRef.current.includes('sa.iherb.com')) {
+          // iHerb subdomain is only a hint: the page's own currency (checked above) wins
+          finalCurrency = 'SAR';
+        } else if (currentUrlRef.current.includes('ae.iherb.com')) {
+          finalCurrency = 'AED';
         } else {
           const currencyInfo = getReceivedCurrencyInfo({
             url: currentUrlRef.current,

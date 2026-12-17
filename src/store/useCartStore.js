@@ -215,6 +215,17 @@ export const normalizeCartItem = item => {
     String(newPrice).includes('\uFDFC') ||
     /\b(?:SAR|SR|RIYAL)\b/i.test(String(newPrice));
 
+  // An explicit USD marker on the item ('$' / 'USD' currency or a '$' in the price).
+  // Regional iHerb subdomains (ae./sa.) let the user pick USD, so this must beat the URL hint.
+  const priceStr = String(newPrice);
+  const hasExplicitUsdMarker =
+    currency === '$' ||
+    currency === 'USD' ||
+    item?.currency === '$' ||
+    item?.currency === 'USD' ||
+    (priceStr.includes('$') && !priceStr.includes('A$') && !priceStr.includes('AU$')) ||
+    /\bUSD\b/i.test(priceStr);
+
   const hasExplicitAed =
     currency === 'AED' ||
     item?.currency === 'AED' ||
@@ -227,7 +238,7 @@ export const normalizeCartItem = item => {
     itemUrl.includes('lifepharmacy.com') ||
     itemUrl.includes('carrefouruae.com') ||
     itemUrl.includes('carrefour') ||
-    itemUrl.includes('ae.iherb.com') ||
+    (itemUrl.includes('ae.iherb.com') && !hasExplicitUsdMarker) ||
     (item?.store && String(item.store).toLowerCase().includes('lifepharmacy')) ||
     (item?.store && String(item.store).toLowerCase().includes('carrefour'));
 
@@ -235,7 +246,7 @@ export const normalizeCartItem = item => {
     currency === 'SAR' ||
     item?.currency === 'SAR' ||
     hasSarPriceSymbol ||
-    itemUrl.includes('sa.iherb.com') ||
+    (itemUrl.includes('sa.iherb.com') && !hasExplicitUsdMarker) ||
     /\b(?:SAR|SR)\b/i.test(String(item?.price));
 
   const hasExplicitAud =

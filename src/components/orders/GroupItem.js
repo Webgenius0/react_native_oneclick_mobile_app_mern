@@ -9,7 +9,7 @@ import {
 import FastImage from 'react-native-fast-image';
 import { tr } from '../../translate/i18n';
 import moment from 'moment';
-import { getOrderGroupId } from '../../helpers/orderStatus';
+import { getOrderGroupId, isOrderCardTrackable } from '../../helpers/orderStatus';
 
 const GroupItem = React.memo(function GroupItem({
   s,
@@ -46,29 +46,24 @@ const GroupItem = React.memo(function GroupItem({
   let statusText = s.app_status_text || s.durum_text || 'Pending';
   let badgeBg = '#FEF3C7';
   let badgeColor = '#D97706';
-  let isTrackable = s.can_track !== undefined ? Boolean(s.can_track) : true;
 
   if (statusNum === 6) {
     statusText = 'Delivered';
     badgeBg = '#DCFCE7';
     badgeColor = '#16A34A';
-    isTrackable = false;
   } else if (statusNum === 18) {
     statusText = 'Confirmed';
     badgeBg = '#FEF3C7';
     badgeColor = '#D97706';
-    isTrackable = true;
   } else if ([7, 8, 9, 10, 12, 13, 17].includes(statusNum)) {
     statusText = 'Canceled';
     badgeBg = '#FEE2E2';
     badgeColor = '#DC2626';
-    isTrackable = false;
   } else if (s.app_badge_color) {
     switch (s.app_badge_color.toLowerCase()) {
       case 'green':
         badgeBg = '#DCFCE7';
         badgeColor = '#16A34A';
-        isTrackable = false;
         break;
       case 'blue':
         badgeBg = '#EFF6FF';
@@ -77,7 +72,6 @@ const GroupItem = React.memo(function GroupItem({
       case 'red':
         badgeBg = '#FEE2E2';
         badgeColor = '#DC2626';
-        isTrackable = false;
         break;
       case 'orange':
       default:
@@ -91,14 +85,16 @@ const GroupItem = React.memo(function GroupItem({
       statusText = 'In Progress';
       badgeBg = '#EFF6FF';
       badgeColor = '#2563EB';
-      isTrackable = true;
     } else {
       statusText = 'Pending';
       badgeBg = '#FEF3C7';
       badgeColor = '#D97706';
-      isTrackable = true;
     }
   }
+
+  // A group stays trackable while any of its items is, even if the card's
+  // own status (one item's) is Delivered or Canceled
+  const isTrackable = isOrderCardTrackable(s);
 
   // Total price formatted
   const displayTotal = s.total_formatted || (s.total_usd !== undefined

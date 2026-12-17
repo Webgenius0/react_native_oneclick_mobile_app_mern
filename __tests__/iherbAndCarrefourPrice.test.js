@@ -111,6 +111,65 @@ describe('iHerb and Carrefour UAE Price & Currency Tests', () => {
       expect(['USD', '$']).toContain(normalized.currency);
       expect(normalized.store).toBe('iHerb');
     });
+
+    it('keeps USD for ae.iherb.com items when the page showed a $ price', () => {
+      const viaCurrency = normalizeCartItem({
+        title: 'Vitamin C',
+        price: '$29.99',
+        currency: '$',
+        url: 'https://ae.iherb.com/pr/vitamin-c/123',
+        image: 'https://images.iherb.com/c.jpg',
+        store: 'iHerb',
+      });
+      expect(viaCurrency.currency).toBe('$');
+      expect(viaCurrency.price).toBe('$29.99');
+      expect(getReceivedCurrencyInfo(viaCurrency).isUsd).toBe(true);
+
+      const viaUsdCode = normalizeCartItem({
+        title: 'Vitamin C',
+        price: '29.99',
+        currency: 'USD',
+        url: 'https://ae.iherb.com/pr/vitamin-c/123',
+        image: 'https://images.iherb.com/c.jpg',
+        store: 'iHerb',
+      });
+      expect(['USD', '$']).toContain(viaUsdCode.currency);
+    });
+
+    it('keeps USD for sa.iherb.com items when the page showed a $ price', () => {
+      const normalized = normalizeCartItem({
+        title: 'Fish Oil',
+        price: '$15.00',
+        currency: '$',
+        url: 'https://sa.iherb.com/pr/fish-oil/456',
+        image: 'https://images.iherb.com/f.jpg',
+        store: 'iHerb',
+      });
+      expect(normalized.currency).toBe('$');
+    });
+
+    it('still uses AED for ae.iherb.com items with no currency marker', () => {
+      const normalized = normalizeCartItem({
+        title: 'Vitamin C',
+        price: '110.00',
+        url: 'https://ae.iherb.com/pr/vitamin-c/123',
+        image: 'https://images.iherb.com/c.jpg',
+        store: 'iHerb',
+      });
+      expect(normalized.currency).toBe('AED');
+    });
+
+    it('still uses AED for ae.iherb.com items whose page showed AED', () => {
+      const normalized = normalizeCartItem({
+        title: 'Vitamin C',
+        price: '110.00',
+        currency: 'AED',
+        url: 'https://ae.iherb.com/pr/vitamin-c/123',
+        image: 'https://images.iherb.com/c.jpg',
+        store: 'iHerb',
+      });
+      expect(normalized.currency).toBe('AED');
+    });
   });
 
   describe('4. Delivery time stamp and slot filtering in variant cleaning', () => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   Text,
   View,
@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
+import FastImage from 'react-native-fast-image';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import moment from 'moment';
@@ -21,10 +22,13 @@ import { supportPhone } from '../../config';
 import WhatsAppIcon from '../assets/svg/whatsapp.svg';
 import {
   buildFallbackTimeline,
+  buildTrackedItems,
   buildTrackingParams,
+  getBadgeColors,
   getOrderGroupId,
   getOrderStatusCategory,
   normalizeOrderRecord,
+  pickDefaultTrackedItemId,
 } from '../helpers/orderStatus';
 
 const FALLBACK_SUBTITLES = {
@@ -44,21 +48,29 @@ export default function TrackOrder({ route, navigation }) {
   const grupId = Number(route.params?.grupID) > 0
     ? route.params.grupID
     : getOrderGroupId(orderParam);
+  const isGroup = Number(grupId) > 0;
+  // Set when opened from an item's "Track Order" button on the order details page
+  const focusOrderId = route.params?.focusOrderId;
 
-  const [loading, setLoading] = useState(!route.params?.customerTracking);
+  // A passed-in customerTracking describes the whole order, so it is only a
+  // valid placeholder for single orders; a group waits for its per-item data.
+  const initialTracking = isGroup ? null : route.params?.customerTracking || null;
+
+  const [loading, setLoading] = useState(!initialTracking);
   const [refreshing, setRefreshing] = useState(false);
-  const [customerTracking, setCustomerTracking] = useState(
-    route.params?.customerTracking || null,
-  );
+  const [customerTracking, setCustomerTracking] = useState(initialTracking);
+  const [trackedItems, setTrackedItems] = useState([]);
+  const [selectedItemId, setSelectedItemId] = useState(null);
+  const [groupOrderNumber, setGroupOrderNumber] = useState(null);
+
+  const tabsScrollRef = useRef(null);
+  const tabOffsets = useRef({});
 
   // Fallback defaults if API call fails or while loading
   const rawDate = orderParam.tarih || new Date();
   const initialFormattedDate = route.params?.formattedDate || moment(rawDate).format('MMM DD, YYYY');
 
-  const fetchTracking = useCallback(async (isRefresh = false) => {
-    if (!isRefresh && !customerTracking) {
-      setLoading(true);
-    }
+  const fetchTracking = useCallback(async () => {
     try {
       // GET /api/order-tracking?grupID={grupId} for groups, ?id={orderId} otherwise
       const res = await ai.get('order-tracking', {
@@ -66,12 +78,24 @@ export default function TrackOrder({ route, navigation }) {
       });
 
       if (res?.data && res.data.error === false) {
-        if (res.data.customer_tracking) {
-          setCustomerTracking(res.data.customer_tracking);
-        } else if (res.data.tracking) {
-          setCustomerTracking(res.data.tracking);
-        } else {
-          console.log('order-tracking: no customer_tracking in response', res.data);
+        const data = res.data;
+        const items = buildTrackedItems(data);
+        setTrackedItems(items);
+        if (data.group_order_number) {
+          setGroupOrderNumber(data.group_order_number);
+        }
+        // Keep the user's tab across refreshes; otherwise open the tapped item,
+        // or the item whose status changed most recently
+        setSelectedItemId(prev =>
+          prev != null && items.some(i => i.id === prev)
+            ? prev
+            : pickDefaultTrackedItemId(items, focusOrderId, data.latest_changed_order_id),
+        );
+        const fallbackTracking = data.customer_tracking || data.tracking;
+        if (fallbackTracking) {
+          setCustomerTracking(fallbackTracking);
+        } else if (items.length === 0) {
+          console.log('order-tracking: no customer_tracking in response', data);
         }
       } else {
         console.log('order-tracking error response:', res?.data);
@@ -82,7 +106,7 @@ export default function TrackOrder({ route, navigation }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [orderId, grupId, customerTracking]);
+  }, [orderId, grupId, focusOrderId]);
 
   useEffect(() => {
     fetchTracking();
@@ -90,31 +114,62 @@ export default function TrackOrder({ route, navigation }) {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    fetchTracking(true);
+    fetchTracking();
   }, [fetchTracking]);
 
-  // Derive display values from customer_tracking or fallback to params
-  const orderNumber = customerTracking?.order_number || `Order #${orderId}`;
-  const orderDate = customerTracking?.order_date || initialFormattedDate;
+  const selectedItem =
+    trackedItems.find(i => i.id === selectedItemId) || trackedItems[0] || null;
+  const activeTracking = selectedItem?.customerTracking || customerTracking;
+  const showItemTabs = trackedItems.length > 1;
+
+  // Bring the selected tab into view (e.g. when it opens on the third item)
+  useEffect(() => {
+    const x = selectedItem ? tabOffsets.current[selectedItem.id] : undefined;
+    if (showItemTabs && x !== undefined) {
+      tabsScrollRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
+    }
+  }, [selectedItem, showItemTabs]);
+
+  // Fallback record: the focused item of the order when we know it, else the order
+  const fallbackSource = (() => {
+    const subItems = orderParam.ordered_items || orderParam.orders || [];
+    const targetId = selectedItem?.id ?? focusOrderId;
+    const match =
+      targetId != null && Array.isArray(subItems)
+        ? subItems.find(o => String(o.id) === String(targetId))
+        : null;
+    return match || orderParam;
+  })();
+
+  // Order number shown on top; for a group the selected item's own number is
+  // shown under it ("Item #713 · Product name")
+  const orderNumber = isGroup
+    ? groupOrderNumber || orderParam.order_number || `Order #${orderId}`
+    : activeTracking?.order_number || `Order #${orderId}`;
+  const itemNumberLine =
+    isGroup && selectedItem
+      ? `${tr('Item') || 'Item'} #${selectedItem.id} · ${selectedItem.title}`
+      : null;
+  const orderDate = activeTracking?.order_date || initialFormattedDate;
   // Fallbacks come from the order's real status, never assumed progress
-  const fallbackOrder = normalizeOrderRecord(orderParam) || {};
-  const fallbackCategory = getOrderStatusCategory(orderParam);
-  const fallbackExpected = orderParam.expected_delivery_date
-    ? ` Expected delivery on ${orderParam.expected_delivery_date}`
+  const fallbackOrder = normalizeOrderRecord(fallbackSource) || {};
+  const fallbackCategory = getOrderStatusCategory(fallbackSource);
+  const fallbackExpected = fallbackSource.expected_delivery_date
+    ? ` Expected delivery on ${fallbackSource.expected_delivery_date}`
     : '';
   const fallbackDesc =
     FALLBACK_SUBTITLES[fallbackCategory] ||
     `Your order is on the way.${fallbackExpected}`;
 
   const statusTitle =
-    customerTracking?.status_title ||
-    route.params?.statusText ||
+    activeTracking?.status_title ||
+    (isGroup ? null : route.params?.statusText) ||
     fallbackOrder.app_status_text ||
     'Pending';
-  const statusDesc = customerTracking?.status_subtitle || fallbackDesc;
+  const statusDesc = activeTracking?.status_subtitle || fallbackDesc;
   const rawBadgeColor =
-    customerTracking?.status_badge_color ||
-    (customerTracking ? customerTracking.status_badge : null) ||
+    activeTracking?.status_badge_color ||
+    (activeTracking ? activeTracking.status_badge : null) ||
     fallbackOrder.app_badge_color ||
     'orange';
   const badgeColor =
@@ -126,9 +181,13 @@ export default function TrackOrder({ route, navigation }) {
       ? 'orange'
       : 'blue';
 
-  const steps = (customerTracking?.steps && Array.isArray(customerTracking.steps) && customerTracking.steps.length > 0)
-    ? customerTracking.steps
-    : buildFallbackTimeline(orderParam);
+  const steps = (activeTracking?.steps && Array.isArray(activeTracking.steps) && activeTracking.steps.length > 0)
+    ? activeTracking.steps
+    : buildFallbackTimeline(fallbackSource);
+
+  const supportSubject = itemNumberLine
+    ? `${orderNumber} (Item #${selectedItem.id})`
+    : orderNumber;
 
   const isDark = ctx?.isDark;
   const pageBg = isDark ? '#111827' : '#F8FAFC';
@@ -170,7 +229,7 @@ export default function TrackOrder({ route, navigation }) {
             tintColor="#F67922"
           />
         }>
-        {loading && !customerTracking ? (
+        {loading && !activeTracking ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator size="large" color="#F67922" />
             <Text style={[styles.loadingText, { color: subTextColor }]}>
@@ -179,13 +238,81 @@ export default function TrackOrder({ route, navigation }) {
           </View>
         ) : (
           <>
+            {/* Item tabs: one per item of a group order */}
+            {showItemTabs ? (
+              <ScrollView
+                ref={tabsScrollRef}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.itemTabsScroll}
+                contentContainerStyle={styles.itemTabsContent}>
+                {trackedItems.map(item => {
+                  const isSelected = item.id === selectedItem?.id;
+                  const dotColor = getBadgeColors(
+                    item.customerTracking?.status_badge_color,
+                  ).fg;
+                  return (
+                    <TouchableOpacity
+                      key={`item-tab-${item.id}`}
+                      activeOpacity={0.8}
+                      onLayout={e => {
+                        const { x } = e.nativeEvent.layout;
+                        tabOffsets.current[item.id] = x;
+                        if (isSelected) {
+                          tabsScrollRef.current?.scrollTo({
+                            x: Math.max(0, x - 16),
+                            animated: false,
+                          });
+                        }
+                      }}
+                      onPress={() => setSelectedItemId(item.id)}
+                      style={[
+                        styles.itemTab,
+                        isSelected
+                          ? styles.itemTabSelected
+                          : { backgroundColor: cardBg, borderColor: borderColor },
+                      ]}>
+                      <View style={[styles.itemTabThumb, { borderColor: borderColor }]}>
+                        {item.image ? (
+                          <FastImage
+                            source={{ uri: item.image }}
+                            style={styles.itemTabThumbImg}
+                            resizeMode={FastImage.resizeMode.contain}
+                          />
+                        ) : null}
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.itemTabText,
+                          { color: isSelected ? '#FFFFFF' : subTextColor },
+                        ]}>
+                        {item.title}
+                      </Text>
+                      <View
+                        style={[
+                          styles.itemTabDot,
+                          { backgroundColor: dotColor },
+                          isSelected && styles.itemTabDotSelected,
+                        ]}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+
             {/* Top Order Info Card */}
             <View
               style={[
                 styles.sectionCard,
                 { backgroundColor: cardBg, borderColor: borderColor },
               ]}>
-              <View style={styles.orderTopHeader}>
+              <View
+                style={[
+                  styles.orderTopHeader,
+                  itemNumberLine ? styles.orderTopHeaderWithItem : null,
+                ]}>
                 <Text style={[styles.orderNumberTitle, { color: textColor }]}>
                   {orderNumber}
                 </Text>
@@ -193,6 +320,13 @@ export default function TrackOrder({ route, navigation }) {
                   {orderDate}
                 </Text>
               </View>
+              {itemNumberLine ? (
+                <Text
+                  numberOfLines={1}
+                  style={[styles.itemNumberLine, { color: subTextColor }]}>
+                  {itemNumberLine}
+                </Text>
+              ) : null}
 
               {/* Status Banner */}
               <View
@@ -339,7 +473,7 @@ export default function TrackOrder({ route, navigation }) {
               onPress={() => {
                 const phoneClean = (supportPhone || '+252637979636').replace(/[^0-9]/g, '');
                 const text = encodeURIComponent(
-                  `Hello 1Click Support, I want to track my ${orderNumber}`,
+                  `Hello 1Click Support, I want to track my ${supportSubject}`,
                 );
                 Linking.openURL(`https://wa.me/${phoneClean}?text=${text}`).catch(e => {
                   console.log('WhatsApp open error:', e);
@@ -394,6 +528,62 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  itemTabsScroll: {
+    marginHorizontal: -16,
+    marginBottom: 12,
+  },
+  itemTabsContent: {
+    paddingHorizontal: 16,
+  },
+  itemTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingLeft: 5,
+    paddingRight: 12,
+    marginRight: 8,
+  },
+  itemTabSelected: {
+    backgroundColor: '#F67922',
+    borderColor: '#F67922',
+  },
+  itemTabThumb: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    marginRight: 8,
+  },
+  itemTabThumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  itemTabText: {
+    maxWidth: 120,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  itemTabDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginLeft: 8,
+  },
+  itemTabDotSelected: {
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+  },
+  orderTopHeaderWithItem: {
+    marginBottom: 4,
+  },
+  itemNumberLine: {
+    fontSize: 12,
     marginBottom: 12,
   },
   orderNumberTitle: {

@@ -226,7 +226,7 @@ export const SPLASH_HTML = `<!DOCTYPE html>
     </g>
   </svg>
   <div class="loader" aria-hidden="true"><i></i></div>
-  <div class="version">Version 1.0</div>
+  <div class="version">Version 2.0</div>
 </div>
 <script>
   setTimeout(function() {
