@@ -8,7 +8,8 @@ export const PROD_LOCAL = false;
 
 export const LOCAL_BASE_URL = `http://${LOCAL_HOST}/my/oneclicktoshop`;
 // export const REMOTE_BASE_URL = "https://1click.thesyndicates.team";
-export const REMOTE_BASE_URL = "https://1click.thesyndicates.team/api";
+// export const REMOTE_BASE_URL = "https://1click.thesyndicates.team/api";
+export const REMOTE_BASE_URL = "https://admin.1clicktoshop.com/api";
 
 export const BASE_URL = (__DEV__ && DEV_LOCAL) || (!__DEV__ && PROD_LOCAL) ? LOCAL_BASE_URL : REMOTE_BASE_URL;
 export const API_URL = BASE_URL.endsWith('/api') ? BASE_URL + '/' : BASE_URL + '/api/';

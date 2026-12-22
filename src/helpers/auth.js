@@ -34,7 +34,7 @@ export const resolveAvatarUrl = user => {
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     return trimmed.replace(/^http:\/\//i, 'https://');
   }
-  const origin = (BASE_URL || 'https://1click.thesyndicates.team').replace(/\/api\/?$/, '');
+  const origin = (BASE_URL || 'https://admin.1clicktoshop.com').replace(/\/api\/?$/, '');
   if (trimmed.startsWith('/')) {
     return `${origin}${trimmed}`;
   }

@@ -33,12 +33,15 @@ import { storageGet, storageSet } from "../helpers/storage";
 import { EmContext } from "../contexts/EmContext";
 import { tr } from "../translate/i18n";
 import Colors from "../assets/Colors";
+import { BASE_URL, DATA_URL } from '../../config';
 
 const HERO_PEDESTALS_IMG = require("../assets/img/home/hero_banner_pedestals.jpg");
 const STORE_AMAZON_IMG = require("../assets/img/home/store_card_amazon.jpg");
 const STORE_SHEIN_IMG = require("../assets/img/home/store_card_shein.jpg");
 const STORE_IHERB_IMG = require("../assets/img/home/store_card_iherb.jpg");
 const STORE_YESSTYLE_IMG = require("../assets/img/home/store_card_yesstyle.jpg");
+
+const SITE_ORIGIN = BASE_URL.replace(/\/api\/?$/, '');
 
 // Helper to safely format relative or absolute image URLs from the API
 const resolveImageUrl = img => {
@@ -49,9 +52,9 @@ const resolveImageUrl = img => {
     return trimmed.replace(/^http:\/\//i, "https://");
   }
   if (trimmed.startsWith("/")) {
-    return `https://1click.thesyndicates.team${trimmed}`;
+    return `${SITE_ORIGIN}${trimmed}`;
   }
-  return `https://1click.thesyndicates.team/data/${trimmed}`;
+  return `${DATA_URL}${trimmed}`;
 };
 
 // Helper to safely format click URLs for navigation or external browser
