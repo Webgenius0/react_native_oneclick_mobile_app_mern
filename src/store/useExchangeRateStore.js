@@ -2,6 +2,7 @@ import {create} from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {createJSONStorage, persist} from 'zustand/middleware';
 import ai from '../helpers/ai';
+import {API_URL} from '../../config';
 import {
   DEFAULT_RATES,
   DEFAULT_INVERSE_RATES,
@@ -236,9 +237,7 @@ export const useExchangeRateStore = create(
           console.log('fetchRates error:', err?.message || err);
           // Fallback to direct fetch if axios wrapper encounters network issues
           try {
-            const directRes = await fetch(
-              'https://1click.thesyndicates.team/api/exchange-rate',
-            );
+            const directRes = await fetch(`${API_URL}exchange-rate`);
             const data = await directRes.json();
             if (data && data.error === false) {
               const parsed = parseExchangeRateData(data);
