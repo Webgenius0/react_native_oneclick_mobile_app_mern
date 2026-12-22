@@ -2,6 +2,7 @@ import {create} from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {createJSONStorage, persist} from 'zustand/middleware';
 import ai from '../helpers/ai';
+import {API_URL} from '../../config';
 import {useExchangeRateStore} from './useExchangeRateStore';
 
 export const useSheinPriceStore = create(
@@ -87,8 +88,7 @@ export const useSheinPriceStore = create(
           console.warn('[MarketplacePrice] Axios fetch failed, attempting native fetch fallback:', err?.message || err);
           // Fallback to direct fetch if axios wrapper encounters network issues
           try {
-            const directUrl =
-              'https://1click.thesyndicates.team/api/marketplace-price';
+            const directUrl = `${API_URL}marketplace-price`;
             const directRes = await fetch(directUrl);
             const data = await directRes.json();
             if (data && data.error === false) {
