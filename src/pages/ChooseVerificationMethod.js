@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   StatusBar,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AppHeader from '../components/common/AppHeader';
 import AppButton from '../components/common/AppButton';
 import Svg, { Path, Rect } from 'react-native-svg';

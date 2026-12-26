@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TextInput,
-  SafeAreaView,
   TouchableOpacity,
   Keyboard,
   ActivityIndicator,
@@ -13,7 +12,7 @@ import {
   Image,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tr, localizeApiMessage, i18n } from '../translate/i18n';
 import Toast from 'react-native-toast-message';
 import ai from '../helpers/ai';

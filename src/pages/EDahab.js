@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TextInput,
-  SafeAreaView,
   TouchableOpacity,
   ActivityIndicator,
   Keyboard,
@@ -14,7 +13,7 @@ import {
   Image,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, tr, localizeApiMessage, i18n } from '../translate/i18n';
 import Toast from 'react-native-toast-message';
 import ai from '../helpers/ai';
@@ -168,7 +167,14 @@ export default function EDahab({ navigation, route }) {
         rawMsg.toLowerCase().includes('hazirlanıyor') ||
         rawMsg.toLowerCase().includes('do not retry');
 
-      if (resData?.pending === true || isPreparing) {
+      // The provider reports the invoice as paid but the backend could not
+      // verify it. This is terminal (retrying won't change it), so stop
+      // polling even if an older backend still sends pending:true.
+      const isVerificationFailed =
+        resData?.status === 'verification_failed' ||
+        rawMsg.toLowerCase().includes('verification could not be completed');
+
+      if (!isVerificationFailed && (resData?.pending === true || isPreparing)) {
         continue;
       }
 
@@ -181,7 +187,9 @@ export default function EDahab({ navigation, route }) {
       );
       Toast.show({
         type: 'error',
-        text1: tr('Payment Failed') || 'Payment Failed',
+        text1: isVerificationFailed
+          ? tr('Payment Verification Failed') || 'Payment Verification Failed'
+          : tr('Payment Failed') || 'Payment Failed',
         text2: errorMsg,
         text2Style: { fontSize: 14, color: '#000', width: '100%' },
       });

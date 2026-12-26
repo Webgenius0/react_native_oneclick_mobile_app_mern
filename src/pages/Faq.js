@@ -5,7 +5,6 @@ import {
   LayoutAnimation,
   Platform,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
   UIManager,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { EmContext } from '../contexts/EmContext';
 import { i18n, tr } from '../translate/i18n';

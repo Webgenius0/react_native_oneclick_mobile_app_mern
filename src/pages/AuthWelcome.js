@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   StatusBar,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import BrandLogo from '../components/common/BrandLogo';
 import AppButton from '../components/common/AppButton';
 import IllustrationPlaceholder from '../components/common/IllustrationPlaceholder';
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   logoWrap: {
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 14 : 16,
+    paddingTop: Platform.OS === 'android' ? 14 : 16,
     alignItems: 'center',
   },
   illustrationWrap: {

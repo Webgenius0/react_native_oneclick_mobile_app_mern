@@ -5,7 +5,6 @@ import {
   FlatList,
   Platform,
   RefreshControl,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
   View,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { EmContext } from "../contexts/EmContext";
 import moment from "moment";
 import { tr } from "../translate/i18n";

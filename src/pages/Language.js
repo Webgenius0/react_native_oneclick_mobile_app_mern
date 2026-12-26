@@ -2,7 +2,6 @@ import React, { useContext, useState } from 'react';
 import {
   Alert,
   Dimensions,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmContext } from '../contexts/EmContext';
 import { availableLanguages, i18n, tr } from '../translate/i18n';
 import { storageSet } from '../helpers/storage';

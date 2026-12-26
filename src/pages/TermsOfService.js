@@ -1,12 +1,12 @@
 import React, { useContext } from 'react';
 import {
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmContext } from '../contexts/EmContext';
 import { tr } from '../translate/i18n';
 import AppHeader from '../components/common/AppHeader';
